@@ -1,0 +1,30 @@
+{
+  "name": "northstar-web-studio-backend",
+  "version": "1.0.0",
+  "description": "Backend API and static server for NorthStar Web Studio business website",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": [
+    "express",
+    "mongodb",
+    "mongoose",
+    "contact-api",
+    "seo"
+  ],
+  "author": "NorthStar Web Studio",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "mongoose": "^8.9.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

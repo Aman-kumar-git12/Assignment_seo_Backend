@@ -1,13 +1,8 @@
 const mongoose = require('mongoose');
 const Contact = require('../models/Contact');
 
-const { EMAIL_REGEX, PHONE_REGEX, CONTACT_STATUSES } = Contact;
+const { CONTACT_STATUSES } = Contact;
 
-/**
- * Strip HTML tags, control characters, and collapse extra whitespace.
- * @param {unknown} value
- * @returns {string}
- */
 const sanitizeText = (value) => {
   if (typeof value !== 'string') return '';
   return value
@@ -17,36 +12,14 @@ const sanitizeText = (value) => {
 };
 
 /**
- * Verify admin API key from x-admin-key header.
- * @param {import('express').Request} req
- * @param {import('express').Response} res
- * @returns {boolean}
- */
-const requireAdminKey = (req, res) => {
-  const adminKey = process.env.ADMIN_KEY;
-  const providedKey = req.get('x-admin-key');
-
-  if (!adminKey || !providedKey || providedKey !== adminKey) {
-    res.status(401).json({
-      success: false,
-      error: 'Unauthorized: invalid or missing x-admin-key header.'
-    });
-    return false;
-  }
-
-  return true;
-};
-
-/**
- * @desc    Submit a contact inquiry
- * @route   POST /api/contact
- * @access  Public
+ * Submit and store a contact form inquiry.
+ * @route POST /api/contact
  */
 const createContact = async (req, res, next) => {
   try {
     const { name, email, phone, message, website } = req.body || {};
 
-    // Honeypot check: hidden field "website" should always remain empty for human visitors
+    // Reject automated bots that fill the hidden honeypot input
     if (typeof website === 'string' && website.trim().length > 0) {
       console.warn(`[Spam Blocked] Honeypot triggered from IP ${req.ip}`);
       return res.status(400).json({
@@ -55,51 +28,11 @@ const createContact = async (req, res, next) => {
       });
     }
 
-    const cleanName = sanitizeText(name);
-    const cleanEmail = sanitizeText(email).toLowerCase();
-    const cleanPhone = sanitizeText(phone);
-    const cleanMessage = sanitizeText(message);
-
-    if (!cleanName || cleanName.length < 2 || cleanName.length > 100) {
-      return res.status(400).json({
-        success: false,
-        error: 'Please enter your name (between 2 and 100 characters).'
-      });
-    }
-
-    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > 150) {
-      return res.status(400).json({
-        success: false,
-        error: 'Please provide a valid email address.'
-      });
-    }
-
-    if (cleanPhone && !PHONE_REGEX.test(cleanPhone)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Please provide a valid phone number or leave it blank.'
-      });
-    }
-
-    if (!cleanMessage || cleanMessage.length < 10) {
-      return res.status(400).json({
-        success: false,
-        error: 'Please enter a message of at least 10 characters.'
-      });
-    }
-
-    if (cleanMessage.length > 2000) {
-      return res.status(400).json({
-        success: false,
-        error: 'Message cannot exceed 2000 characters.'
-      });
-    }
-
     const contact = await Contact.create({
-      name: cleanName,
-      email: cleanEmail,
-      phone: cleanPhone,
-      message: cleanMessage,
+      name: sanitizeText(name),
+      email: sanitizeText(email).toLowerCase(),
+      phone: sanitizeText(phone),
+      message: sanitizeText(message),
       ipAddress: sanitizeText(req.ip).slice(0, 64),
       userAgent: sanitizeText(req.get('user-agent') || '').slice(0, 300)
     });
@@ -121,14 +54,11 @@ const createContact = async (req, res, next) => {
 };
 
 /**
- * @desc    List saved contact submissions (admin only)
- * @route   GET /api/contact
- * @access  Protected by x-admin-key header
+ * List saved contact submissions with optional status/search filters.
+ * @route GET /api/contact | GET /api/admin/requests
  */
 const getContacts = async (req, res, next) => {
   try {
-    if (!requireAdminKey(req, res)) return;
-
     const { status, search, limit } = req.query;
     if (status && !CONTACT_STATUSES.includes(status)) {
       return res.status(400).json({
@@ -150,22 +80,16 @@ const getContacts = async (req, res, next) => {
 };
 
 /**
- * @desc    Update contact submission status (admin only)
- * @route   PATCH /api/contact/:id
- * @access  Protected by x-admin-key header
+ * Update the lead status of a saved contact submission.
+ * @route PATCH /api/contact/:id | PATCH /api/admin/requests/:id
  */
 const updateContactStatus = async (req, res, next) => {
   try {
-    if (!requireAdminKey(req, res)) return;
-
     const { id } = req.params;
     const { status } = req.body || {};
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid contact ID.'
-      });
+      return res.status(400).json({ success: false, error: 'Invalid contact ID.' });
     }
 
     if (!status || !CONTACT_STATUSES.includes(status)) {
@@ -177,16 +101,10 @@ const updateContactStatus = async (req, res, next) => {
 
     const updated = await Contact.updateStatusById(id, status);
     if (!updated) {
-      return res.status(404).json({
-        success: false,
-        error: 'Contact submission not found.'
-      });
+      return res.status(404).json({ success: false, error: 'Contact submission not found.' });
     }
 
-    return res.status(200).json({
-      success: true,
-      data: updated
-    });
+    return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     return next(error);
   }

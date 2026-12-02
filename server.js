@@ -4,10 +4,11 @@ const dotenv = require('dotenv');
 const helmet = require('helmet');
 const cors = require('cors');
 
-dotenv.config({ path: path.join(__dirname, '.env') });
+dotenv.config({ path: path.join(__dirname, '.env'), override: true });
 
 const connectDB = require('./config/db');
 const contactRoutes = require('./routes/contactRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -58,6 +59,20 @@ app.get('/api/health', (req, res) => {
 
 // API routes
 app.use('/api/contact', contactRoutes);
+app.use('/api/admin', adminRoutes);
+
+// Dedicated admin page routes
+app.get('/admin', (req, res, next) => {
+  res.sendFile(path.join(FRONTEND_DIR, 'admin/index.html'), (err) => {
+    if (err) next(err);
+  });
+});
+
+app.get('/admin/requests', (req, res, next) => {
+  res.sendFile(path.join(FRONTEND_DIR, 'admin/requests/index.html'), (err) => {
+    if (err) next(err);
+  });
+});
 
 // Serve frontend static files (public directory)
 app.use(express.static(FRONTEND_DIR));

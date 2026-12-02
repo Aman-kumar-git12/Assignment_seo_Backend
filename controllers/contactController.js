@@ -129,7 +129,7 @@ const getContacts = async (req, res, next) => {
   try {
     if (!requireAdminKey(req, res)) return;
 
-    const { status, limit } = req.query;
+    const { status, search, limit } = req.query;
     if (status && !CONTACT_STATUSES.includes(status)) {
       return res.status(400).json({
         success: false,
@@ -137,7 +137,7 @@ const getContacts = async (req, res, next) => {
       });
     }
 
-    const contacts = await Contact.findFiltered({ status, limit });
+    const contacts = await Contact.findFiltered({ status, search, limit });
 
     return res.status(200).json({
       success: true,

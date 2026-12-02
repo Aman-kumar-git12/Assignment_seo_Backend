@@ -85,13 +85,25 @@ contactSchema.index({ status: 1, createdAt: -1 });
 contactSchema.index({ email: 1, createdAt: -1 });
 
 /**
- * Find recent contact submissions with optional status filter and safe limit.
- * @param {{ status?: string, limit?: number }} options
+ * Escape special regex characters in user search strings.
+ * @param {string} str
+ * @returns {string}
  */
-contactSchema.statics.findFiltered = function findFiltered({ status, limit = 50 } = {}) {
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Find recent contact submissions with optional status, search, and safe limit.
+ * @param {{ status?: string, search?: string, limit?: number }} options
+ */
+contactSchema.statics.findFiltered = function findFiltered({ status, search, limit = 50 } = {}) {
   const query = {};
   if (status && CONTACT_STATUSES.includes(status)) {
     query.status = status;
+  }
+
+  if (typeof search === 'string' && search.trim()) {
+    const rx = new RegExp(escapeRegex(search.trim().slice(0, 100)), 'i');
+    query.$or = [{ name: rx }, { email: rx }, { phone: rx }, { message: rx }];
   }
 
   const parsedLimit = Number.isFinite(Number(limit))
